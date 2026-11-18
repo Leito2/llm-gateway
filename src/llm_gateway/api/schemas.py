@@ -2,7 +2,7 @@
 
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class ChatMessage(BaseModel):
@@ -29,9 +29,15 @@ class ChatCompletionRequest(BaseModel):
     response_format: ResponseFormat | None = None
     cache: bool | None = None  # gateway extension: opt in/out of caching
     top_p: float | None = Field(default=None, ge=0.0, le=1.0)
-    reasoning_effort: Literal["low", "medium", "high"] | None = None  # clamped to the alias's `effort`
+    # Clamped to the alias's `effort`. "none" (OpenAI accepts it) = no preference, same as omitting it.
+    reasoning_effort: Literal["low", "medium", "high"] | None = None
     # Set by the gateway, never by the client (`exclude`d from dumps; _serve overwrites whatever came in):
     prompt_cache: bool = Field(default=False, exclude=True)
+
+    @field_validator("reasoning_effort", mode="before")
+    @classmethod
+    def _none_effort_is_unset(cls, v: Any) -> Any:
+        return None if v == "none" else v
 
 
 class ModelCard(BaseModel):
