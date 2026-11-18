@@ -29,6 +29,14 @@ aliases:
     hedge: true
     semantic_cache: true
     cache_ttl_s: 86400
+  smart_router:                  # P2 System 2 agent: no Gemma links, so P2's Gemma judges stay a different family
+    chain:
+      - { provider: groq, model: "openai/gpt-oss-120b" }
+      - { provider: ollama, model: "qwen3:1.7b" }
+      - { provider: mock, model: "mock-smart", degraded: true }
+    max_tokens: 768
+    hedge: true
+    semantic_cache: false        # tool results differ per message; a similar text must not reuse a decision
   judge:                         # bulk judging (P2/P3/P4): local, different family than the agents
     chain:
       - { provider: ollama, model: "gemma3:4b" }
