@@ -37,6 +37,12 @@ aliases:
     max_tokens: 768
     hedge: true
     semantic_cache: false        # tool results differ per message; a similar text must not reuse a decision
+  smart_local:                   # P4 without cloud consent: vault text never leaves the machine (local links only)
+    chain:
+      - { provider: ollama, model: "qwen3:1.7b" }
+      - { provider: mock, model: "mock-smart", degraded: true }
+    max_tokens: 768
+    semantic_cache: false
   judge:                         # bulk judging (P2/P3/P4): local, different family than the agents
     chain:
       - { provider: ollama, model: "gemma3:4b" }

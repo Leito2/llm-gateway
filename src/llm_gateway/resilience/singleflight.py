@@ -11,6 +11,7 @@ class Shared:
     completion: dict
     provider: str  # "provider:model" that answered, for X-Gateway-Provider
     depth: int = 1  # X-Gateway-Fallback-Depth of the leader
+    degraded: bool = False  # X-Gateway-Degraded: the leader's link is a low-quality last resort
 
 
 class Flight:

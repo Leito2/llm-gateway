@@ -281,6 +281,7 @@ async def _replay(shared: Shared, body: ChatCompletionRequest, headers: dict, cl
         **headers,
         "X-Gateway-Provider": shared.provider,
         "X-Gateway-Fallback-Depth": str(shared.depth),
+        "X-Gateway-Degraded": str(shared.degraded).lower(),
         "X-Gateway-Singleflight": "shared",
     }
     return await _respond(shared.completion, body, headers, cleanups)
@@ -514,6 +515,7 @@ async def _serve(
                 **base_headers,
                 "X-Gateway-Provider": hit.entry.provider,
                 "X-Gateway-Fallback-Depth": "0",
+                "X-Gateway-Degraded": "false",  # degraded answers are never cached
                 "X-Cache-Layer": hit.layer,
             }
             if hit.similarity is not None:
@@ -579,7 +581,12 @@ async def _serve(
 
     target = attempt.target
     label = f"{target.provider}:{target.model}"
-    headers = {**base_headers, "X-Gateway-Provider": label, "X-Gateway-Fallback-Depth": str(attempt.depth)}
+    headers = {
+        **base_headers,
+        "X-Gateway-Provider": label,
+        "X-Gateway-Fallback-Depth": str(attempt.depth),
+        "X-Gateway-Degraded": str(target.degraded).lower(),
+    }
     if gate is not None and gate.skipped:
         headers["X-Budget-Skipped"] = ",".join(dict.fromkeys(gate.skipped))
     gw.stats.record(body.model, target.provider, 200)
@@ -594,7 +601,7 @@ async def _serve(
     headers.update(_meta_headers(meta))
     if attempt.completion is not None:
         if flight:
-            flight.resolve(Shared(attempt.completion, label, attempt.depth))
+            flight.resolve(Shared(attempt.completion, label, attempt.depth, target.degraded))
         if creq is not None:
             gw.cache.store_later(creq, attempt.completion, label, degraded=target.degraded)
         if gate is None or not gate.is_paid(target):
