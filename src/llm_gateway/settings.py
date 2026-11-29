@@ -25,7 +25,9 @@ class Settings(BaseSettings):
     embedder: str = "e5-small"  # `hash` (offline stand-in), a model name, or `off`
     models_dir: Path = Path("models")  # ONNX model files, one folder per embedder (git-ignored)
     redis_url: str = "redis://localhost:6379/0"
-    ollama_base_url: str = "http://host.docker.internal:11434/v1"
+    # Host runs (`uv run uvicorn`) reach a native Ollama on localhost; the Docker image overrides this
+    # with host.docker.internal (Dockerfile ENV, docker-compose.yml environment).
+    ollama_base_url: str = "http://localhost:11434/v1"
     groq_api_key: str | None = None  # free tier ($0)
     google_api_key: str | None = None  # Google AI Studio free tier ($0): Gemma 4
     anthropic_api_key: str | None = None  # only set for P3's final test

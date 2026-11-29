@@ -63,3 +63,13 @@ def test_blank_values_in_dotenv_mean_not_set(tmp_path):
     s = Settings(_env_file=env)
     assert s.groq_api_key is None and s.anthropic_api_key is None
     assert s.admin_key_sha256 is None and s.otel_endpoint is None and s.run_budget_usd == 1.0
+
+
+def test_ollama_defaults_to_localhost_and_only_containers_use_host_docker_internal(monkeypatch):
+    """F10: `uv run uvicorn` on the host must reach a native Ollama; the image sets the Docker address."""
+    monkeypatch.delenv("GW_OLLAMA_BASE_URL", raising=False)
+    assert Settings(_env_file=None).ollama_base_url == "http://localhost:11434/v1"
+    dockerfile = Path("Dockerfile").read_text(encoding="utf-8")
+    assert "GW_OLLAMA_BASE_URL=http://host.docker.internal:11434/v1" in dockerfile
+    example = Path(".env.example").read_text(encoding="utf-8")
+    assert not any(line.startswith("GW_OLLAMA_BASE_URL=") for line in example.splitlines())

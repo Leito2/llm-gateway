@@ -230,7 +230,8 @@ unchanged: `OpenAI(base_url="http://localhost:8080/v1", api_key=KEY)`.
 | Setting (env, prefix `GW_`) | Purpose |
 |---|---|
 | `ENV` | `dev` (default), `test`, `prod`; the `mock` provider exists only in dev/test |
-| `GROQ_API_KEY`, `GOOGLE_API_KEY`, `OLLAMA_BASE_URL` | Enable those providers (a provider with no key is simply not registered) |
+| `GROQ_API_KEY`, `GOOGLE_API_KEY` | Enable those providers (a provider with no key is simply not registered) |
+| `OLLAMA_BASE_URL` | Default `http://localhost:11434/v1` (host runs); the Docker image and compose set `http://host.docker.internal:11434/v1`. Leave it out of `.env` so one file works for both |
 | `ANTHROPIC_API_KEY` + `RUN_BUDGET_USD` | Both needed to enable paid Anthropic; `RUN_BUDGET_USD=0` disables paid providers |
 | `GLOBAL_DAY_BUDGET_USD`, `BUDGET_BACKEND` | Global day cap; `memory` (default) or `redis` |
 | `CACHE_BACKEND`, `EMBEDDER` | `memory`/`redis`/`off`; `e5-small` (needs `uv sync --extra semantic` + model files), `hash`, `off` |

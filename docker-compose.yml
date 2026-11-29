@@ -4,6 +4,8 @@ services:
   llm-gateway:
     build: .
     env_file: .env
+    # `environment` wins over env_file: a .env written for host runs (localhost) still works here.
+    environment: { GW_OLLAMA_BASE_URL: "http://host.docker.internal:11434/v1" }
     ports: ["8080:8080"]
     depends_on: [redis]
     extra_hosts: ["host.docker.internal:host-gateway"]   # reach Ollama running natively on Windows
