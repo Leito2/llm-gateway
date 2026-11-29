@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from llm_gateway.api.schemas import ChatCompletionRequest
 from llm_gateway.budget.service import BudgetGate, BudgetSkip
 from llm_gateway.budget.store import Reservation
-from llm_gateway.providers.base import Provider, ProviderError
+from llm_gateway.providers.base import InvalidOutput, Provider, ProviderError
 from llm_gateway.quotas.limiter import QuotaLimiter
 from llm_gateway.resilience.breaker import BreakerRegistry, CircuitBreaker, State
 from llm_gateway.resilience.bulkhead import Bulkhead
@@ -61,15 +61,6 @@ class Attempt:
     reservation: Reservation | None = None  # streams: the caller settles it when the stream ends
     extra_calls: int = 0  # provider calls beyond the first (a structured-output repair)
     hedge: str | None = None  # 'won' when the hedged link answered first, 'primary' when the first link did
-
-
-class InvalidOutput(ProviderError):
-    """The link answered, but not in the requested `response_format`, even after one repair (R15).
-    A model quality problem, not an availability one: the breaker does not count it."""
-
-    def __init__(self, message: str, *, usage: dict | None, calls: int) -> None:
-        super().__init__(message, kind="provider")
-        self.usage, self.calls = usage, calls  # what the failed calls cost, and how many were made
 
 
 class ChainFailed(Exception):
@@ -297,6 +288,7 @@ class Executor:
                     if isinstance(exc, InvalidOutput):
                         attempts += exc.calls - 1
                         link_usage = exc.usage
+                        breaker.release_trial()  # no availability verdict (no-op once a success closed it)
                     else:
                         breaker.record_failure()
                     if exc.status in (429, 408):

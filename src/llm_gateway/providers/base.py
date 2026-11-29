@@ -23,6 +23,17 @@ class ProviderError(Exception):
         self.provider: str | None = None  # set by the resilience layer, which knows which link failed
 
 
+class InvalidOutput(ProviderError):
+    """The link answered, but not in the requested `response_format` (R15): raised by the executor after
+    its one repair, or by an adapter when the provider itself reports it could not produce the JSON
+    (Groq's 400 `json_validate_failed`). A model quality problem, not an availability one: the chain moves
+    on to the next link and the breaker does not count it."""
+
+    def __init__(self, message: str, *, usage: dict | None, calls: int, status: int | None = None) -> None:
+        super().__init__(message, kind="provider", status=status)
+        self.usage, self.calls = usage, calls  # what the failed calls cost, and how many were made
+
+
 class Provider(Protocol):
     name: str
 

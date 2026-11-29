@@ -9,10 +9,13 @@ import httpx
 
 from llm_gateway.api.schemas import ChatCompletionRequest
 from llm_gateway.pricing.tokens import estimate_prompt_tokens, estimate_tokens
-from llm_gateway.providers.base import ErrorKind, ProviderError
+from llm_gateway.providers.base import ErrorKind, InvalidOutput, ProviderError
 
 # A 400 about context length is not the client's fault: another model in the chain may have more room.
 _CONTEXT_HINTS = ("context_length_exceeded", "context length", "maximum context", "too many tokens")
+# A 400 saying the model could not produce the requested JSON (Groq: code `json_validate_failed`) is this
+# model's quality problem, like invalid structured output (R15): the next link in the chain may manage it.
+_JSON_FAILED_HINTS = ("json_validate_failed", "failed to generate json")
 
 
 def _classify(status: int, message: str, code: str) -> ErrorKind:
@@ -61,6 +64,10 @@ class OpenAICompatProvider:
             message, code = str(err.get("message", "")), str(err.get("code", ""))
         except (ValueError, AttributeError):
             pass
+        if resp.status_code == 400 and any(h in f"{code} {message}".lower() for h in _JSON_FAILED_HINTS):
+            return InvalidOutput(
+                f"{self.name}: could not generate the requested JSON", usage=None, calls=1, status=400
+            )
         kind = _classify(resp.status_code, message, code)
         text = f"{self.name}: HTTP {resp.status_code}"
         if kind == "client" and message:

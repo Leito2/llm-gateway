@@ -2,12 +2,14 @@
 
 import json
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 from helpers import FULL_KEY, make_app
 
 from llm_gateway.api.schemas import ChatCompletionRequest, ResponseFormat
 from llm_gateway.providers.mock import MockProvider
+from llm_gateway.providers.openai_compat import OpenAICompatProvider
 from llm_gateway.structured.validate import (
     InvalidSchema,
     build_validator,
@@ -184,6 +186,33 @@ def test_still_invalid_after_the_retry_falls_back_to_the_next_provider():
     client, gw = gateway(groq, mock)
     r = ask(client)
     assert r.status_code == 200 and (groq.calls, mock.calls) == (2, 1)
+    assert r.headers["x-gateway-provider"].startswith("mock:")
+    assert gw.breakers.get("groq").snapshot()["consecutive_failures"] == 0  # quality, not availability
+
+
+def test_groq_json_validate_failed_400_falls_through_to_the_next_link():
+    """F8: Groq's 400 `json_validate_failed` is the model failing the schema, not a bad request."""
+    groq_400 = {
+        "error": {
+            "message": "Failed to generate JSON. Please adjust your prompt. "
+            "See 'failed_generation' for more details.",
+            "type": "invalid_request_error",
+            "code": "json_validate_failed",
+            "failed_generation": "{",
+        }
+    }
+    calls = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        return httpx.Response(400, json=groq_400)
+
+    mock = Scripted(GOOD)
+    client, gw = gateway(Scripted(GOOD), mock)
+    upstream = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    gw.providers["groq"] = OpenAICompatProvider("groq", "http://groq/v1", "k", upstream)
+    r = ask(client)
+    assert r.status_code == 200 and len(calls) == 1 and mock.calls == 1
     assert r.headers["x-gateway-provider"].startswith("mock:")
     assert gw.breakers.get("groq").snapshot()["consecutive_failures"] == 0  # quality, not availability
 

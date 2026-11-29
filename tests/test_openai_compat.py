@@ -6,7 +6,7 @@ import httpx
 import pytest
 
 from llm_gateway.api.schemas import ChatCompletionRequest, ResponseFormat
-from llm_gateway.providers.base import ProviderError
+from llm_gateway.providers.base import InvalidOutput, ProviderError
 from llm_gateway.providers.openai_compat import OpenAICompatProvider
 
 REQ = ChatCompletionRequest(model="fast", messages=[{"role": "user", "content": "hola mundo"}], max_tokens=50)
@@ -109,6 +109,31 @@ async def test_http_errors_are_classified(status, body, kind):
     with pytest.raises(ProviderError) as exc:
         await provider(lambda r: httpx.Response(status, json=body)).complete(REQ, "llama")
     assert exc.value.kind == kind and exc.value.status == status
+
+
+# Groq's reply when the model could not produce the requested JSON (seen on `smart`, 2026-11-25).
+GROQ_JSON_FAILED = {
+    "error": {
+        "message": "Failed to generate JSON. Please adjust your prompt. See 'failed_generation' for more details.",
+        "type": "invalid_request_error",
+        "code": "json_validate_failed",
+        "failed_generation": '{"name": "Ada", "age": ',
+    }
+}
+
+
+@pytest.mark.parametrize("stream", [False, True])
+async def test_groq_json_generation_failure_is_invalid_output_not_a_client_error(stream):
+    """A 400 for the model's own bad JSON is a quality failure of this link: the chain moves on."""
+    p = provider(lambda r: httpx.Response(400, json=GROQ_JSON_FAILED))
+    with pytest.raises(InvalidOutput) as exc:
+        if stream:
+            async for _ in p.stream(REQ, "openai/gpt-oss-120b"):
+                pass
+        else:
+            await p.complete(REQ, "openai/gpt-oss-120b")
+    assert exc.value.kind == "provider" and exc.value.status == 400
+    assert exc.value.calls == 1 and exc.value.usage is None
 
 
 async def test_only_client_errors_carry_the_upstream_message():
