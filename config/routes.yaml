@@ -68,6 +68,14 @@ aliases:
     max_tokens: 768
     semantic_cache: false
     allow_degraded: false
+  generate:                      # P4 eval question generation (structured output): not the answerer's family (gemma)
+    chain:
+      - { provider: groq, model: "openai/gpt-oss-120b" }
+      - { provider: groq, model: "openai/gpt-oss-20b" }
+      - { provider: ollama, model: "qwen3:1.7b" }
+    max_tokens: 1024             # a question, its answer and its evidence ids; `fast` caps at 256 and cuts the JSON
+    semantic_cache: false
+    priority: batch
   extract:                       # P4 knowledge-graph extraction (structured output)
     chain:
       - { provider: google, model: "gemma-4-26b-a4b-it" }
