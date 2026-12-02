@@ -71,6 +71,7 @@ aliases:
   answer:                        # P4 eval answerer: gemma only, so a fallback never mixes families (REQ-29)
     chain:
       - { provider: google, model: "gemma-4-31b-it" }
+      - { provider: ollama, model: "gemma3:4b" }   # Google returns 503 for hours; same family, also the judge
       - { provider: mock, model: "mock-answer", degraded: true }
     max_tokens: 768
     semantic_cache: false
