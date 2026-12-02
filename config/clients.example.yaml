@@ -5,6 +5,6 @@ clients:
   fraud-p1:   { key_sha256: "<sha256>", rpm: 600, budget_usd_per_day: 0, allowed_aliases: [fast, smart, judge] }
   router-p2:  { key_sha256: "<sha256>", rpm: 600, budget_usd_per_day: 0, allowed_aliases: [fast, smart_router, judge, judge_golden] }
   rag-p3:     { key_sha256: "<sha256>", rpm: 300, budget_usd_per_day: 3, allowed_aliases: [fast, smart, judge, smart_paid] }
-  agents-p4:  { key_sha256: "<sha256>", rpm: 300, budget_usd_per_day: 0, allowed_aliases: [fast, smart, smart_local, judge, extract, vision, generate] }
+  agents-p4:  { key_sha256: "<sha256>", rpm: 300, budget_usd_per_day: 0, allowed_aliases: [fast, smart, smart_local, judge, extract, vision, generate, answer] }
   demo:       { key_sha256: "<sha256>", rpm: 10,  budget_usd_per_day: 0, allowed_aliases: [fast] }   # local UI demo only
 # Admin key for /stats, /metrics and /admin/* is separate: GW_ADMIN_KEY_SHA256 in .env.

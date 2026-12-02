@@ -68,6 +68,13 @@ aliases:
     max_tokens: 768
     semantic_cache: false
     allow_degraded: false
+  answer:                        # P4 eval answerer: gemma only, so a fallback never mixes families (REQ-29)
+    chain:
+      - { provider: google, model: "gemma-4-31b-it" }
+      - { provider: mock, model: "mock-answer", degraded: true }
+    max_tokens: 768
+    semantic_cache: false
+    priority: batch
   generate:                      # P4 eval question generation (structured output): not the answerer's family (gemma)
     chain:
       - { provider: groq, model: "openai/gpt-oss-120b" }
