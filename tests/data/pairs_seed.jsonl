@@ -1,0 +1,42 @@
+{"a": "How do I reset my password?", "b": "how can I reset my password", "same": true, "lang": "en"}
+{"a": "What is your refund policy?", "b": "What's the refund policy", "same": true, "lang": "en"}
+{"a": "Where can I download my invoice?", "b": "How do I download my invoice", "same": true, "lang": "en"}
+{"a": "How do I cancel my subscription?", "b": "I want to cancel my subscription, how?", "same": true, "lang": "en"}
+{"a": "Can I change my delivery address?", "b": "How can I change the delivery address", "same": true, "lang": "en"}
+{"a": "What payment methods do you accept?", "b": "Which payment methods are accepted?", "same": true, "lang": "en"}
+{"a": "How long does shipping take?", "b": "How long is the shipping time", "same": true, "lang": "en"}
+{"a": "Is there a mobile app?", "b": "Do you have a mobile app", "same": true, "lang": "en"}
+{"a": "How do I contact support?", "b": "How can I contact the support team", "same": true, "lang": "en"}
+{"a": "How do I enable two-factor authentication?", "b": "How to enable two factor authentication", "same": true, "lang": "en"}
+{"a": "¿Cómo restablezco mi contraseña?", "b": "¿Cómo puedo restablecer mi contraseña?", "same": true, "lang": "es"}
+{"a": "¿Cuál es la política de reembolsos?", "b": "¿Cuál es su política de reembolso?", "same": true, "lang": "es"}
+{"a": "¿Dónde descargo mi factura?", "b": "¿Cómo descargo mi factura?", "same": true, "lang": "es"}
+{"a": "Quiero cancelar mi suscripción", "b": "¿Cómo cancelo mi suscripción?", "same": true, "lang": "es"}
+{"a": "¿Puedo cambiar la dirección de entrega?", "b": "¿Cómo cambio la dirección de entrega?", "same": true, "lang": "es"}
+{"a": "¿Qué métodos de pago aceptan?", "b": "¿Cuáles métodos de pago aceptan?", "same": true, "lang": "es"}
+{"a": "¿Cuánto tarda el envío?", "b": "¿Cuánto demora el envío?", "same": true, "lang": "es"}
+{"a": "¿Tienen aplicación móvil?", "b": "¿Hay una aplicación móvil?", "same": true, "lang": "es"}
+{"a": "¿Cómo contacto a soporte?", "b": "¿Cómo me comunico con soporte?", "same": true, "lang": "es"}
+{"a": "¿Cómo activo la verificación en dos pasos?", "b": "¿Cómo activar la verificación en dos pasos?", "same": true, "lang": "es"}
+{"a": "How do I reset my password?", "b": "How do I change my email address?", "same": false, "lang": "en"}
+{"a": "What is your refund policy?", "b": "What is your return policy for opened items?", "same": false, "lang": "en"}
+{"a": "Cancel my order of $50", "b": "Cancel my order of $500", "same": false, "lang": "en"}
+{"a": "Reset my password in 5 minutes", "b": "Reset my password in 50 minutes", "same": false, "lang": "en"}
+{"a": "I can't log in to my account", "b": "I can log in to my account", "same": false, "lang": "en"}
+{"a": "My package arrived", "b": "My package did not arrive", "same": false, "lang": "en"}
+{"a": "How do I enable two-factor authentication?", "b": "How do I disable two-factor authentication?", "same": false, "lang": "en"}
+{"a": "Where is the store in Madrid?", "b": "Where is the store in Barcelona?", "same": false, "lang": "en"}
+{"a": "Does the plan include 10 users?", "b": "Does the plan include 100 users?", "same": false, "lang": "en"}
+{"a": "How long does shipping take?", "b": "How long does a return take?", "same": false, "lang": "en"}
+{"a": "No me llegó el pedido", "b": "Me llegó el pedido", "same": false, "lang": "es"}
+{"a": "¿Cómo activo la verificación en dos pasos?", "b": "¿Cómo desactivo la verificación en dos pasos?", "same": false, "lang": "es"}
+{"a": "Quiero cancelar mi pedido de 50 dólares", "b": "Quiero cancelar mi pedido de 500 dólares", "same": false, "lang": "es"}
+{"a": "¿Cuánto tarda el envío a Lima?", "b": "¿Cuánto tarda el envío a Bogotá?", "same": false, "lang": "es"}
+{"a": "¿Cuál es la política de reembolsos?", "b": "¿Cuál es la política de privacidad?", "same": false, "lang": "es"}
+{"a": "La reunión es el lunes", "b": "La reunión es el viernes", "same": false, "lang": "es"}
+{"a": "Necesito la factura de enero", "b": "Necesito la factura de febrero", "same": false, "lang": "es"}
+{"a": "No puedo iniciar sesión", "b": "Puedo iniciar sesión", "same": false, "lang": "es"}
+{"a": "¿Dónde está la pieza SKU-A1?", "b": "¿Dónde está la pieza SKU-B1?", "same": false, "lang": "es"}
+{"a": "¿Tienen aplicación móvil?", "b": "¿Tienen aplicación de escritorio?", "same": false, "lang": "es"}
+{"a": "¿Qué métodos de pago aceptan?", "b": "¿Qué métodos de envío ofrecen?", "same": false, "lang": "es"}
+{"a": "How do I contact support?", "b": "How do I contact sales?", "same": false, "lang": "en"}

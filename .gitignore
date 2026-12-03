@@ -17,6 +17,8 @@ config/clients.yaml
 
 # Data, models, results (generated — never commit raw data or weights)
 data/
+# except the hand-written test fixtures (synthetic, small): CI needs them
+!tests/data/
 models/
 mlruns/
 *.parquet

@@ -16,7 +16,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install
-        run: uv sync --locked --all-packages --dev
+        run: uv sync --locked --all-packages --dev --extra semantic --extra otel
       - name: Lint and tests
         run: |
           uv run ruff check .
