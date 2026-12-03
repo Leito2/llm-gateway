@@ -1,14 +1,80 @@
 # 🛡️ llm-gateway
 
+[![ci](https://github.com/Leito2/llm-gateway/actions/workflows/ci.yml/badge.svg)](https://github.com/Leito2/llm-gateway/actions/workflows/ci.yml)
+[![nightly](https://github.com/Leito2/llm-gateway/actions/workflows/nightly.yml/badge.svg)](https://github.com/Leito2/llm-gateway/actions/workflows/nightly.yml)
+![python](https://img.shields.io/badge/python-3.12-blue)
+![tests](https://img.shields.io/badge/tests-376%20passing-brightgreen)
+[![license](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE)
+
 > An OpenAI-compatible LLM gateway written from scratch in Python — multi-provider fallback (Groq, Gemma via
 > Google AI Studio, Ollama, Anthropic Haiku 5.5), circuit breakers on every provider, **atomic budget enforcement**,
 > a layered semantic cache with lexical guards, structured-output repair, SSE streaming with end-to-end
 > cancellation, and Prometheus/OpenTelemetry observability.
 > Successor of my Go [llm-edge-gateway](https://github.com/Leito2/llm-edge-gateway) — every capability kept, its limits fixed.
 
-**Status:** `v1.1` — milestones M0–M9 done, 366 tests. M4 (semantic cache) is complete except the items listed under
-[Limitations](#part-vi--reflection): calibrated thresholds and a gray-zone verifier model.
-[`PLAN.md`](PLAN.md) holds the full design (Spanish); [`GLOSSARY.md`](GLOSSARY.md) fixes the vocabulary.
+**Status:** `v1.1` — milestones M0–M9 and the stretch goals done, 376 tests, CI green. Open items are listed honestly
+under [Limitations](#limitations-honest-list). [`PLAN.md`](PLAN.md) holds the full design (Spanish);
+[`GLOSSARY.md`](GLOSSARY.md) fixes the vocabulary; [`docs/adr/`](docs/adr/) records the key decisions.
+
+## In Plain Words
+
+Apps that use AI models (LLMs) call providers such as Groq, Google or Anthropic over the internet. Those providers go
+down, get slow, hit rate limits and cost money per word. Every app ends up writing the same defensive code, usually badly.
+
+**This gateway is a single front door for all of them.** An app sends a normal OpenAI-style request and asks for a
+*kind* of model (`fast`, `smart`, `judge`…), not a specific one. The gateway then:
+
+- **picks a provider and switches to the next one** when the first is down, slow or out of quota — the app never notices;
+- **refuses to overspend**: every paid call is checked against a daily budget *before* it is made;
+- **remembers answers** so a repeated question costs nothing and comes back in milliseconds;
+- **checks the request** (size, API key, allowed models, prompt-injection and personal-data patterns);
+- **records everything** — metrics, dashboards and per-request traces — without ever logging the user's prompt.
+
+It is used by my other AI projects (a fraud-detection system, a System 1/System 2 router, a live RAG platform and a
+GraphRAG research agent), and any app that uses the official OpenAI SDK can point at it by changing one URL.
+
+## What Works Today
+
+| Area | Built and tested |
+|---|---|
+| API | `POST /v1/chat/completions` (JSON and SSE streaming), `/v1/models`, `/v1/embeddings`; works unchanged with the official OpenAI SDK |
+| Routing | 11 aliases (`fast`, `smart`, `judge`, `vision`, `extract`, `smart_paid`…) → ordered fallback chains across Groq, Google AI Studio, Ollama (local), Anthropic and a mock; every chain ends offline-capable |
+| Resilience | circuit breaker per provider (3 triggers), per-phase timeouts, one jittered retry, hedged requests, adaptive bulkhead (AIMD), latency-aware reordering (EWMA), load shedding by priority, singleflight, graceful SIGTERM drain |
+| Cost control | atomic reserve → settle budget in Redis Lua (integer micro-dollars, run / client-day / global-day caps), skip-to-next-link when a paid call does not fit, fail-closed for paid providers when Redis is down, outbound quotas per provider |
+| Caching | exact cache + semantic cache (multilingual-e5-small, ONNX int8) with lexical guards against false hits ($50 vs $500), observation mode until calibrated, tag invalidation, memory or Redis backend |
+| Structured output | JSON / JSON-Schema validation with one repair retry, also for streams |
+| Security | per-client API keys (SHA-256), allowed aliases, per-client rate limit, admin key, size limits, regex injection/PII guardrails, Presidio redaction of logged prompts |
+| Observability | Prometheus metrics + provisioned Grafana dashboard, OpenTelemetry traces (Jaeger, Langfuse), one JSON access-log line per request |
+| Operations | Docker image + Compose (Redis, Prometheus, Grafana, Jaeger), hot config reload, chat UI at `/`, project guide at `/guide`, CI + nightly availability run |
+
+## Tech Stack
+
+| Layer | Used |
+|---|---|
+| Language & web | Python 3.12, FastAPI, Uvicorn, httpx (async end to end), Pydantic v2, pydantic-settings |
+| State | Redis 8 (Lua scripts for budget, rate limit, cache backend); in-process memory for breakers and singleflight |
+| ML at the edge | ONNX Runtime (multilingual-e5-small int8 embeddings), Presidio |
+| Providers | Groq (`gpt-oss-20b/120b`), Google AI Studio (Gemma 4, Gemini), Ollama (Qwen3, Gemma 3), Anthropic Messages API |
+| Observability | Prometheus, Grafana, OpenTelemetry, Jaeger, Langfuse (self-hosted, OTLP) |
+| Tooling | uv, pytest + pytest-asyncio, ruff, fakeredis, Docker / Compose, GitHub Actions |
+
+**Considered and not used:** **LiteLLM / Portkey** (ready-made gateways — I built my own to own the failure semantics;
+LiteLLM stays as a comparison baseline), **Redis LangCache** (managed semantic cache, still in preview — [ADR-0002](docs/adr/0002-semantic-cache-own-implementation-not-langcache.md)),
+**several Uvicorn workers** (breaker and singleflight state must be shared — [ADR-0003](docs/adr/0003-single-worker-in-process-state.md)),
+**Langfuse's legacy ingestion API** (deprecated, replaced by OTLP), **Go** (the predecessor's language; rewritten in Python
+for the ML ecosystem).
+
+## Verified Against Real Services
+
+| Service | What was checked |
+|---|---|
+| Groq | JSON and SSE through the gateway (`gpt-oss-20b`, `gpt-oss-120b`); retired model ids detected (404) and replaced |
+| Google AI Studio | JSON answer, exact cache hit on the repeat, a real upstream `HTTP 500` opened the breaker and the chain fell through |
+| Redis 8 | the same 52 cache and budget tests (Lua scripts included) against a real server |
+| Docker Compose stack | Prometheus scraping `/metrics` with the admin key, Grafana dashboard, Jaeger traces, rate limit in Redis |
+| Langfuse 4.75 (self-hosted) | `gateway.request` / `provider.attempt` spans arrived with model and token usage |
+| Ollama | local fallback links (Qwen3 1.7B, Gemma 3 4B) called from host runs by my P4 project |
+| Anthropic | **not called** — adapter tested against fixtures only (no key; paid calls reserved for a final test) |
 
 ## TL;DR — Results at a Glance
 
@@ -17,7 +83,7 @@ Measured on a Windows 11 laptop (8 cores), gateway + upstream + load generator o
 
 | What | Result | Gate |
 |---|---|---|
-| Tests | **366 passing**, lint clean, every EARS requirement R01–R23 traced to a test | CI on every push |
+| Tests | **376 passing**, lint clean, every EARS requirement R01–R23 traced to a test | CI on every push |
 | Budget under concurrency | 50 concurrent requests against a cap that fits 10 → **exactly 10 reserved, 0 overspend** (memory store and Redis Lua) | G3 ✅ |
 | Availability with a sick primary | 10,000 requests, primary failing 40% of calls (503 / 429 / slow) → **99.98% success** (9,998 × 200) | G10 ✅ (≥ 99.9%) |
 | Overhead, no cache | **+6.9 ms p50 / +10.4 ms p95 / +14.0 ms p99** over calling the upstream directly at 100 req/s | G1 ⚠️ missed the < 5 ms p95 target on this setup |
@@ -180,6 +246,7 @@ registered only when `GW_ANTHROPIC_API_KEY` is set **and** `GW_RUN_BUDGET_USD > 
 | `X-Alias` | Resolved alias |
 | `X-Gateway-Provider` | `provider:model` that actually answered |
 | `X-Gateway-Fallback-Depth` | Links tried (1 = first link answered; 0 = cache hit) |
+| `X-Gateway-Degraded` | `true` when a low-quality last-resort link (local or mock) answered |
 | `X-Gateway-Singleflight` | `shared` when the answer came from another identical in-flight request |
 | `X-Cache-Layer` | `exact` or `semantic` on a cache hit |
 | `X-Cache-Similarity` | Cosine similarity of a semantic hit |
@@ -208,7 +275,7 @@ Ollama optional for local models. Everything below runs offline against the buil
 
 ```bash
 uv sync --dev                                   # install
-uv run pytest -q                                # 366 tests
+uv run pytest -q                                # 376 tests
 python scripts/new_key.py me fast smart         # prints a key ONCE + the clients.yaml entry to paste
 ```
 
@@ -252,31 +319,38 @@ make eval          # G10 availability (also runs nightly in CI)
 **What worked.** Writing the failure model first (error kinds, "retry only before the first token", reserve-then-settle)
 made the rest mechanical; every EARS requirement has a test, and the real-uvicorn tests caught things TestClient hides.
 
-**Limitations (honest list).**
-- Semantic thresholds are **uncalibrated**: the cache runs in observation mode until ~1,000 labeled pairs exist and the
-  precision/coverage curves are measured for several embedders. The gray-zone verifier model is not built. The Redis cache backend (`GW_CACHE_BACKEND=redis`) passes its tests on fakeredis and, with the Redis client swapped for a real Redis 8 server, the same 52 cache and budget tests (including the Lua budget scripts); it ranks vectors in Python instead of using the Redis 8 Query Engine (HNSW). The `make up-obs` stack (gateway, Redis, Prometheus, Grafana, Jaeger) was brought up in Docker: Prometheus scrapes `/metrics` with the admin key, Jaeger receives the traces, and the per-client rate limit lives in Redis. A cache hit through that stack was not exercised, because no real provider (Ollama or a key) was available and the mock is `degraded`, which is never cached.
-- G11 uses synthetic Zipf traffic, so the PLAN's 30–40 % claim is untested on real traffic; G9's semantic threshold was set
-  just for the run (G6 is open). The Toxiproxy chaos suite is not measured yet.
-- The Anthropic adapter is tested against fixtures written from the documented API, not against real streams.
-- The < 5 ms p95 overhead target was missed on the Windows test machine.
-- Presidio runs for real (`uv sync --extra pii`) and redacts the prompt in the access log when `GW_LOG_PROMPTS=true`, but with a
-  blank spaCy pipeline: only its pattern recognizers work (email, card, phone, IBAN, SSN, IP, URL, plus a Spanish DNI one), so
-  names and places are logged as written. It does not redact outbound traffic.
-- Real providers: Google AI Studio (`gemma-4-31b-it`, free tier) was called through the gateway: a JSON answer came back, the
-  repeat was an exact cache hit, and a real upstream `HTTP 500` on streaming opened the breaker and fell down the chain. The
-  provider's SSE parsing was also run against `gemini-2.5-flash`. Gemma 4 returns its reasoning as the message text
-  (`<thought>…`) and reports `completion_tokens: 0`; the gateway passes that through. Groq was called too (`openai/gpt-oss-20b` for `fast`, JSON and SSE through the gateway). Its old model ids
-  (`llama-3.1-8b-instant`, `llama-3.3-70b-versatile`) answered 404, so `config/routes.yaml` now uses `openai/gpt-oss-20b` and
-  `openai/gpt-oss-120b`; those models return a `reasoning` field next to `content`. Anthropic was not called (no key). xAI (Grok,
-  a different service from Groq with `xai-` keys) has no credits and no adapter yet.
-- Prompt Guard 2 is a gated Meta model; the ONNX classifier code (`guardrails/promptguard.py`) is tested only with a fake session
-  and has never run on real weights. Without `models/prompt-guard/` the regex heuristic is all there is (default `monitor`). On a small hand-written set it catches every direct phrase and none of the paraphrased
-  or obfuscated ones, and flags 3 of 40 benign prompts ("developer mode" on Android, "do anything now" in a song).
-- Langfuse export (`GW_LANGFUSE_*`) goes through its OTLP/HTTP endpoint (its legacy ingestion API is deprecated); the unit tests only
-  check the endpoint, Basic auth and `x-langfuse-ingestion-version` header it is configured with. It was also run against a self-hosted
-  Langfuse 4.75 (official compose file): `gateway.request` and `provider.attempt` observations arrived with the model and the token usage
-  (input/output). Langfuse Cloud and prompt/cost views were not checked. Hot reload covers routes, client keys and prices, not providers or budget caps.
-- Hedging, EWMA reordering and the adaptive bulkhead are opt-in per alias / provider and tested in-process only.
+**What I learned.** Real providers break in ways mocks do not: Groq retired model ids overnight (404), Gemma 4 returns its
+reasoning as the answer text with `completion_tokens: 0`, and Google's streaming endpoint returned real 500s that the
+breaker had to absorb. Each one became a config change or a test.
+
+### Limitations (honest list)
+
+**Semantic cache**
+- Thresholds are **not calibrated** yet. The cache runs in *observation mode* (it counts would-be hits, serves none)
+  until ~1,000 labeled pairs exist (G6). The gray-zone verifier model is not built.
+- The Redis backend ranks vectors in Python; it does not use the Redis 8 Query Engine (HNSW).
+- G9 used a threshold set for that run only; G11 cost savings come from synthetic Zipf traffic, not real traffic.
+
+**Providers**
+- The Anthropic adapter is tested against fixtures written from the documented API; no real call was made (no key,
+  paid calls reserved for a final test). xAI (Grok) has no adapter.
+- Gemma 4 reasoning text and `completion_tokens: 0` are passed through as the provider sends them.
+
+**Guardrails and privacy**
+- Prompt Guard 2 (a gated Meta model) is integrated and tested with a fake session, but Meta has not approved access to
+  the weights, so it has never run on real weights. Until then the regex heuristic runs in `monitor` mode: on a small
+  hand-written set it catches every direct phrase, none of the paraphrased or obfuscated ones, and flags 3 of 64 benign
+  prompts ("developer mode" on Android, "do anything now" in a song).
+- Presidio uses only pattern recognizers (email, card, phone, IBAN, SSN, IP, URL, Spanish DNI); names and places are not
+  redacted. It redacts the logged prompt, not outbound traffic.
+
+**Performance and testing**
+- The < 5 ms p95 overhead target was missed on the Windows test machine (+10.4 ms p95). Windows has no `SO_REUSEPORT`, so
+  multi-worker scaling needs a Linux run.
+- Chaos testing is mock-based; the Toxiproxy suite is not measured. Hedging, EWMA reordering and the adaptive bulkhead
+  are opt-in and tested in-process only.
+- Langfuse was checked self-hosted (4.75), not on Langfuse Cloud. Hot reload covers routes, client keys and prices, not
+  providers or budget caps.
 
 **Why not LiteLLM.** LiteLLM is the reference baseline (G2, optional). This project exists to own the failure semantics
 (atomic budget, guarded semantic cache, no retry after the first token) and to understand them end to end.
